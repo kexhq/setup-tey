@@ -49,8 +49,9 @@ verifies the checksum and stages the compiler properly. This action does that.
 | Input | Default | Meaning |
 | --- | --- | --- |
 | `kex-version` | `latest` | `0.3.4`, or `latest` for the newest stable release |
-| `cache` | `true` | Cache the toolchain, the package cache and the Erlang packages between runs |
+| `cache` | `true` | Cache the toolchain and the package cache between runs |
 | `erlang` | `true` | Install Erlang/OTP; turn off if the image already has it |
+| `otp-version` | `29` | The Erlang/OTP version to install, like `29` or `29.2` |
 | `repository` | `kexhq/kex` | Where releases are published, for forks and mirrors |
 | `token` | `github.token` | Used to read the release list |
 
@@ -61,10 +62,9 @@ Outputs: `kex-version`, `tey-version`, `cache-hit`.
 ```
 ~/.local/share/tey     the toolchain      keyed on the Kex + Tey version
 ~/.cache/tey           dependencies       keyed on tey.lock
-~/.cache/tey-erlang    Erlang packages    keyed on the runner image, only on Linux
 ```
 
-Separate caches rather than one, because they turn over on different events. A Kex
+Two caches rather than one, because they turn over on different events. A Kex
 bump must not throw away every fetched dependency, and a lockfile edit must not
 serve yesterday's compiler. The package cache also carries `restore-keys`, so
 changing one dependency re-fetches one dependency rather than all of them.
@@ -75,15 +75,11 @@ whatever `latest` meant the first time the workflow ran.
 
 ## Which Erlang
 
-`erlang-nox` on Linux, not `erlang-base`. Base omits the `crypto` application,
-and `tey install` verifies every fetched dependency with `Digest.sha256`, which
-lowers to `crypto:hash/2` — so with base alone `tey install` dies as
-`tey: undef`. That failure only appears for a package that HAS a dependency,
-which makes it easy to miss: a package with none stays green.
+Erlang/OTP 29, installed with [setup-beam](https://github.com/erlef/setup-beam). Choose
+another version with `otp-version`.
 
-The packages are cached, so most runs don't download them. Ubuntu's servers sometimes
-hang for minutes, so a download that takes longer than 90 seconds is stopped and tried
-again, up to four times.
+Use the same major version as on your own machine. `tey.lock` has the Erlang version in
+it, and with another one Tey doesn't use the locked versions of your dependencies.
 
 Set `erlang: false` when the runner or container already provides OTP.
 

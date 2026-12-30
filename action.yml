@@ -10,14 +10,12 @@ description: >-
 # needed as archives of a few megabytes, and Tey's own installer knows how to
 # verify and place them. This action downloads those.
 #
-# Three caches, because there are three different things with different
+# Two caches, because there are two different things with two different
 # lifetimes:
 #
 #   ~/.local/share/tey   the toolchain. Changes when the Kex version does.
 #   ~/.cache/tey         fetched dependencies, content-addressed by commit.
 #                        Changes when tey.lock does.
-#   ~/.cache/tey-erlang  the Erlang packages, on Linux. Changes when the runner
-#                        image does.
 #
 # Keying them together would throw away every dependency on a Kex bump, and
 # keying them the other way would serve a stale compiler.
@@ -43,6 +41,10 @@ inputs:
       off only when the runner or container already has it.
     required: false
     default: "true"
+  otp-version:
+    description: The Erlang/OTP version to install, like `29` or `29.2`.
+    required: false
+    default: "29"
   repository:
     description: The repository publishing the releases. For forks and mirrors.
     required: false
@@ -102,34 +104,13 @@ runs:
 
     # The archives link gmp/pcre2/readline/openssl by soname and run on the
     # BEAM. The runner images carry the libraries; Erlang they do not.
-    - name: Look for Erlang
-      id: erlang
-      if: inputs.erlang == 'true'
-      shell: bash
-      run: |
-        if ! command -v erl; then
-          echo "missing=true" >> "$GITHUB_OUTPUT"
-          echo "image=${ImageVersion:-}" >> "$GITHUB_OUTPUT"
-        fi
-
-    # Keyed on the runner image, because that decides which packages are
-    # missing. Runners without an image version don't use this cache.
-    - name: Restore the Erlang packages
-      if: inputs.cache == 'true' && runner.os == 'Linux' && steps.erlang.outputs.image
-      uses: actions/cache@v4
-      with:
-        path: ~/.cache/tey-erlang
-        key: tey-erlang-debs-${{ runner.arch }}-${{ steps.erlang.outputs.image }}
-
     - name: Install Erlang
-      if: steps.erlang.outputs.missing
-      shell: bash
-      run: |
-        case "$RUNNER_OS" in
-          Linux)  "$GITHUB_ACTION_PATH/install-erlang.sh" ;;
-          macOS)  brew install erlang ;;
-          *)      echo "::error::no Erlang install recipe for ${RUNNER_OS}"; exit 1 ;;
-        esac
+      if: inputs.erlang == 'true'
+      uses: erlef/setup-beam@v1
+      with:
+        otp-version: ${{ inputs.otp-version }}
+        install-hex: false
+        install-rebar: false
 
     # Keyed on the RESOLVED version rather than the input, so `latest` starts
     # using a new cache the day a release lands instead of pinning whatever
