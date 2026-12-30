@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: erl -noshell -eval 'ok = crypto:start(), io:format("crypto ok~n"), halt().'
 
-      - run: tey install
+      - run: tey install --approve-plugins
         working-directory: package
 
       - run: tey build
