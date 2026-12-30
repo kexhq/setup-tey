@@ -61,6 +61,9 @@ outputs:
   tey-version:
     description: The Tey version that was installed.
     value: ${{ steps.resolve.outputs.tey-version }}
+  otp-version:
+    description: The Erlang/OTP version that was installed, like `29.2.1`. Empty with `erlang: false`.
+    value: ${{ steps.erlang.outputs.version }}
   cache-hit:
     description: Whether the toolchain came from the cache.
     value: ${{ steps.toolchain-cache.outputs.cache-hit }}
@@ -105,12 +108,22 @@ runs:
     # The archives link gmp/pcre2/readline/openssl by soname and run on the
     # BEAM. The runner images carry the libraries; Erlang they do not.
     - name: Install Erlang
+      id: beam
       if: inputs.erlang == 'true'
       uses: erlef/setup-beam@v1
       with:
         otp-version: ${{ inputs.otp-version }}
         install-hex: false
         install-rebar: false
+
+    # setup-beam calls it `OTP-29.2.1`.
+    - name: Read the Erlang version
+      id: erlang
+      if: inputs.erlang == 'true'
+      shell: bash
+      env:
+        INSTALLED: ${{ steps.beam.outputs.otp-version }}
+      run: echo "version=${INSTALLED#OTP-}" >> "$GITHUB_OUTPUT"
 
     # Keyed on the RESOLVED version rather than the input, so `latest` starts
     # using a new cache the day a release lands instead of pinning whatever

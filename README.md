@@ -55,7 +55,7 @@ verifies the checksum and stages the compiler properly. This action does that.
 | `repository` | `kexhq/kex` | Where releases are published, for forks and mirrors |
 | `token` | `github.token` | Used to read the release list |
 
-Outputs: `kex-version`, `tey-version`, `cache-hit`.
+Outputs: `kex-version`, `tey-version`, `otp-version`, `cache-hit`.
 
 ## What is cached, and why separately
 

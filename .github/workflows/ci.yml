@@ -40,6 +40,7 @@ jobs:
         run: |
           echo "Kex ${{ steps.setup.outputs.kex-version }}"
           echo "Tey ${{ steps.setup.outputs.tey-version }}"
+          echo "Erlang ${{ steps.setup.outputs.otp-version }}"
           echo "cache hit: ${{ steps.setup.outputs.cache-hit }}"
 
       - name: Erlang has crypto
@@ -64,7 +65,10 @@ jobs:
         id: setup
         with:
           kex-version: "0.3.4"
-      - name: The pinned version is what got installed
+          otp-version: "28"
+      - name: The pinned versions are what got installed
         run: |
+          case "${{ steps.setup.outputs.otp-version }}" in 28.*) ;; *) exit 1 ;; esac
+          test "$(erl -noshell -eval 'io:format("~s", [erlang:system_info(otp_release)]), halt().')" = 28
           test "${{ steps.setup.outputs.kex-version }}" = "0.3.4"
           tey --version
