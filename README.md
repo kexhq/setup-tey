@@ -51,10 +51,28 @@ verifies the checksum and stages the compiler properly. This action does that.
 | `kex-version` | `latest` | `0.3.4`, or `latest` for the newest stable release |
 | `cache` | `true` | Cache the toolchain and the package cache between runs |
 | `erlang` | `true` | Install Erlang/OTP; turn off if the image already has it |
+| `otp-version` | `29` | The Erlang/OTP version to install, like `29` or `29.2` |
+| `install`, `build`, `test` | `false` | Also run `tey install`, `tey build` or `tey test` |
+| `install-options`, `build-options`, `test-options` | | Options for these commands. Giving some also runs the command |
+| `directory` | `.` | The folder of the package, for these commands |
 | `repository` | `kexhq/kex` | Where releases are published, for forks and mirrors |
 | `token` | `github.token` | Used to read the release list |
 
-Outputs: `kex-version`, `tey-version`, `cache-hit`.
+Outputs: `kex-version`, `tey-version`, `otp-version`, `cache-hit`.
+
+## Install, build and test in one step
+
+```yaml
+- uses: actions/checkout@v7
+- uses: kexhq/setup-tey@v1
+  with:
+    install-options: --approve-plugins
+    build: true
+    test: true
+```
+
+This is the same as running `tey install --approve-plugins`, `tey build` and `tey test`
+after the step. By default the action runs none of them.
 
 ## What is cached, and why separately
 
@@ -74,11 +92,11 @@ whatever `latest` meant the first time the workflow ran.
 
 ## Which Erlang
 
-`erlang-nox` on Linux, not `erlang-base`. Base omits the `crypto` application,
-and `tey install` verifies every fetched dependency with `Digest.sha256`, which
-lowers to `crypto:hash/2` — so with base alone `tey install` dies as
-`tey: undef`. That failure only appears for a package that HAS a dependency,
-which makes it easy to miss: a package with none stays green.
+Erlang/OTP 29, installed with [setup-beam](https://github.com/erlef/setup-beam). Choose
+another version with `otp-version`.
+
+Use the same major version as on your own machine. `tey.lock` has the Erlang version in
+it, and with another one Tey doesn't use the locked versions of your dependencies.
 
 Set `erlang: false` when the runner or container already provides OTP.
 

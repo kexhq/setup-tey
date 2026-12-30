@@ -40,13 +40,14 @@ jobs:
         run: |
           echo "Kex ${{ steps.setup.outputs.kex-version }}"
           echo "Tey ${{ steps.setup.outputs.tey-version }}"
+          echo "Erlang ${{ steps.setup.outputs.otp-version }}"
           echo "cache hit: ${{ steps.setup.outputs.cache-hit }}"
 
       - name: Erlang has crypto
         shell: bash
         run: erl -noshell -eval 'ok = crypto:start(), io:format("crypto ok~n"), halt().'
 
-      - run: tey install
+      - run: tey install --approve-plugins
         working-directory: package
 
       - run: tey build
@@ -54,6 +55,26 @@ jobs:
 
       - run: tey test
         working-directory: package
+
+  # The action can install, build and test the package itself.
+  one-step:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: action
+      - uses: actions/checkout@v4
+        with:
+          repository: kexhq/greeter
+          path: package
+      - uses: ./action
+        with:
+          directory: package
+          install-options: --approve-plugins
+          build: true
+          test-options: --json
+      - name: The program was built
+        run: test -x package/ebin/greeter
 
   # The action must also honour an explicitly pinned version, not just latest.
   pinned:
@@ -64,7 +85,10 @@ jobs:
         id: setup
         with:
           kex-version: "0.3.4"
-      - name: The pinned version is what got installed
+          otp-version: "28"
+      - name: The pinned versions are what got installed
         run: |
+          case "${{ steps.setup.outputs.otp-version }}" in 28.*) ;; *) exit 1 ;; esac
+          test "$(erl -noshell -eval 'io:format("~s", [erlang:system_info(otp_release)]), halt().')" = 28
           test "${{ steps.setup.outputs.kex-version }}" = "0.3.4"
           tey --version

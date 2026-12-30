@@ -41,6 +41,38 @@ inputs:
       off only when the runner or container already has it.
     required: false
     default: "true"
+  otp-version:
+    description: The Erlang/OTP version to install, like `29` or `29.2`.
+    required: false
+    default: "29"
+  install:
+    description: Run `tey install` too. Giving `install-options` turns it on as well.
+    required: false
+    default: "false"
+  install-options:
+    description: Options for `tey install`.
+    required: false
+    default: ""
+  build:
+    description: Run `tey build` too. Giving `build-options` turns it on as well.
+    required: false
+    default: "false"
+  build-options:
+    description: Options for `tey build`.
+    required: false
+    default: ""
+  test:
+    description: Run `tey test` too. Giving `test-options` turns it on as well.
+    required: false
+    default: "false"
+  test-options:
+    description: Options for `tey test`.
+    required: false
+    default: ""
+  directory:
+    description: The folder of the package, for `install`, `build` and `test`.
+    required: false
+    default: .
   repository:
     description: The repository publishing the releases. For forks and mirrors.
     required: false
@@ -57,6 +89,9 @@ outputs:
   tey-version:
     description: The Tey version that was installed.
     value: ${{ steps.resolve.outputs.tey-version }}
+  otp-version:
+    description: The Erlang/OTP version that was installed, like `29.2.1`. Empty when `erlang` is off.
+    value: ${{ steps.erlang.outputs.version }}
   cache-hit:
     description: Whether the toolchain came from the cache.
     value: ${{ steps.toolchain-cache.outputs.cache-hit }}
@@ -101,25 +136,22 @@ runs:
     # The archives link gmp/pcre2/readline/openssl by soname and run on the
     # BEAM. The runner images carry the libraries; Erlang they do not.
     - name: Install Erlang
+      id: beam
+      if: inputs.erlang == 'true'
+      uses: erlef/setup-beam@v1
+      with:
+        otp-version: ${{ inputs.otp-version }}
+        install-hex: false
+        install-rebar: false
+
+    # setup-beam calls it `OTP-29.2.1`.
+    - name: Read the Erlang version
+      id: erlang
       if: inputs.erlang == 'true'
       shell: bash
-      run: |
-        set -euo pipefail
-        if command -v erl >/dev/null 2>&1; then
-          echo "Erlang already present: $(erl -noshell -eval 'io:format("OTP ~s~n",[erlang:system_info(otp_release)]),halt().')"
-          exit 0
-        fi
-        case "$RUNNER_OS" in
-          # erlang-nox, not erlang-base: base omits the crypto application,
-          # and `tey install` verifies every fetched dependency with
-          # Digest.sha256, which lowers to crypto:hash/2. With base alone that
-          # dies as `tey: undef` — but only for a package that HAS a
-          # dependency, so a package with none looks perfectly green.
-          # nox also carries ssl/inets, which Kex.Http needs.
-          Linux)  sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends erlang-nox ;;
-          macOS)  brew install erlang ;;
-          *)      echo "::error::no Erlang install recipe for ${RUNNER_OS}"; exit 1 ;;
-        esac
+      env:
+        INSTALLED: ${{ steps.beam.outputs.otp-version }}
+      run: echo "version=${INSTALLED#OTP-}" >> "$GITHUB_OUTPUT"
 
     # Keyed on the RESOLVED version rather than the input, so `latest` starts
     # using a new cache the day a release lands instead of pinning whatever
@@ -185,3 +217,27 @@ runs:
         key: tey-packages-${{ runner.os }}-${{ hashFiles('**/tey.lock') }}
         restore-keys: |
           tey-packages-${{ runner.os }}-
+
+    - name: tey install
+      if: inputs.install == 'true' || inputs.install-options
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        OPTIONS: ${{ inputs.install-options }}
+      run: tey install $OPTIONS
+
+    - name: tey build
+      if: inputs.build == 'true' || inputs.build-options
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        OPTIONS: ${{ inputs.build-options }}
+      run: tey build $OPTIONS
+
+    - name: tey test
+      if: inputs.test == 'true' || inputs.test-options
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        OPTIONS: ${{ inputs.test-options }}
+      run: tey test $OPTIONS
