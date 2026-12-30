@@ -45,6 +45,34 @@ inputs:
     description: The Erlang/OTP version to install, like `29` or `29.2`.
     required: false
     default: "29"
+  install:
+    description: Run `tey install` too. Giving `install-options` turns it on as well.
+    required: false
+    default: "false"
+  install-options:
+    description: Options for `tey install`.
+    required: false
+    default: ""
+  build:
+    description: Run `tey build` too. Giving `build-options` turns it on as well.
+    required: false
+    default: "false"
+  build-options:
+    description: Options for `tey build`.
+    required: false
+    default: ""
+  test:
+    description: Run `tey test` too. Giving `test-options` turns it on as well.
+    required: false
+    default: "false"
+  test-options:
+    description: Options for `tey test`.
+    required: false
+    default: ""
+  directory:
+    description: The folder of the package, for `install`, `build` and `test`.
+    required: false
+    default: .
   repository:
     description: The repository publishing the releases. For forks and mirrors.
     required: false
@@ -189,3 +217,27 @@ runs:
         key: tey-packages-${{ runner.os }}-${{ hashFiles('**/tey.lock') }}
         restore-keys: |
           tey-packages-${{ runner.os }}-
+
+    - name: tey install
+      if: inputs.install == 'true' || inputs.install-options
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        OPTIONS: ${{ inputs.install-options }}
+      run: tey install $OPTIONS
+
+    - name: tey build
+      if: inputs.build == 'true' || inputs.build-options
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        OPTIONS: ${{ inputs.build-options }}
+      run: tey build $OPTIONS
+
+    - name: tey test
+      if: inputs.test == 'true' || inputs.test-options
+      shell: bash
+      working-directory: ${{ inputs.directory }}
+      env:
+        OPTIONS: ${{ inputs.test-options }}
+      run: tey test $OPTIONS
