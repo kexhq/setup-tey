@@ -107,79 +107,26 @@ runs:
       if: inputs.erlang == 'true'
       shell: bash
       run: |
-        if command -v erl >/dev/null 2>&1; then
-          echo "Erlang already present: $(erl -noshell -eval 'io:format("OTP ~s~n",[erlang:system_info(otp_release)]),halt().')"
-        else
+        if ! command -v erl; then
           echo "missing=true" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageVersion:-}" >> "$GITHUB_OUTPUT"
         fi
-        # Which packages Erlang needs depends on what the runner image has.
-        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
 
-    # The packages as downloaded, not the installed files, so that apt still
-    # installs them properly. A new runner image starts a new cache, which is
-    # also how a newer Erlang gets in.
+    # Keyed on the runner image, because that decides which packages are
+    # missing. Runners without an image version don't use this cache.
     - name: Restore the Erlang packages
-      if: inputs.cache == 'true' && steps.erlang.outputs.missing == 'true' && runner.os == 'Linux'
+      if: inputs.cache == 'true' && runner.os == 'Linux' && steps.erlang.outputs.image
       uses: actions/cache@v4
       with:
         path: ~/.cache/tey-erlang
-        key: tey-erlang-${{ runner.os }}-${{ runner.arch }}-${{ steps.erlang.outputs.image }}
+        key: tey-erlang-debs-${{ runner.arch }}-${{ steps.erlang.outputs.image }}
 
     - name: Install Erlang
-      if: steps.erlang.outputs.missing == 'true'
+      if: steps.erlang.outputs.missing
       shell: bash
       run: |
-        set -euo pipefail
-        packages="$HOME/.cache/tey-erlang"
-
-        # Installs the packages that are in the folder, without the network. dpkg
-        # and not apt: apt wants to look for local packages on the servers too.
-        installPackages() {
-          ls "$packages"/*.deb >/dev/null 2>&1 && sudo dpkg --install "$packages"/*.deb
-        }
-
-        # Takes back what a failed install left, or apt refuses to go on.
-        removePackages() {
-          { dpkg-query --show --showformat='${Package}\n' 'erlang-*' 2>/dev/null || true; } |
-            xargs --no-run-if-empty sudo dpkg --purge --force-all
-          rm -rf "$packages"
-        }
-
-        # Ubuntu's servers sometimes hang for minutes. A try that takes too long
-        # is stopped, and the next one goes on with what is already there.
-        withRetries() {
-          for try in 1 2 3 4; do
-            sudo timeout --kill-after=5 90 "$@" && return 0
-            echo "::warning::try ${try} failed or took too long: $*"
-          done
-          return 1
-        }
-
-        # erlang-nox, not erlang-base: base omits the crypto application,
-        # and `tey install` verifies every fetched dependency with
-        # Digest.sha256, which lowers to crypto:hash/2. With base alone that
-        # dies as `tey: undef` — but only for a package that HAS a
-        # dependency, so a package with none looks perfectly green.
-        # nox also carries ssl/inets, which Kex.Http needs.
-        downloadPackages() {
-          mkdir -p "$packages/partial"
-          withRetries apt-get update -qq -o Acquire::Retries=2 -o Acquire::http::Timeout=15
-          withRetries apt-get install -y --no-install-recommends --download-only \
-            -o Dir::Cache::archives="$packages" \
-            -o Acquire::Retries=2 -o Acquire::http::Timeout=15 erlang-nox
-          sudo rm -rf "$packages/partial" "$packages/lock"
-          sudo chown -R "$(id -u):$(id -g)" "$packages"
-        }
-
         case "$RUNNER_OS" in
-          Linux)
-            if installPackages; then
-              echo "Erlang installed from the cache"
-            else
-              removePackages
-              downloadPackages
-              installPackages
-            fi ;;
+          Linux)  "$GITHUB_ACTION_PATH/install-erlang.sh" ;;
           macOS)  brew install erlang ;;
           *)      echo "::error::no Erlang install recipe for ${RUNNER_OS}"; exit 1 ;;
         esac

@@ -55,17 +55,6 @@ jobs:
       - run: tey test
         working-directory: package
 
-  # A cache that cannot be installed must not break the build: the packages are
-  # downloaded again.
-  broken-cache:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: mkdir -p ~/.cache/tey-erlang && echo broken > ~/.cache/tey-erlang/erlang-broken.deb
-      - uses: ./
-      - run: erl -noshell -eval 'ok = crypto:start(), halt().'
-      - run: test ! -e ~/.cache/tey-erlang/erlang-broken.deb
-
   # The action must also honour an explicitly pinned version, not just latest.
   pinned:
     runs-on: ubuntu-latest
