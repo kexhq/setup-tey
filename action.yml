@@ -62,7 +62,7 @@ outputs:
     description: The Tey version that was installed.
     value: ${{ steps.resolve.outputs.tey-version }}
   otp-version:
-    description: The Erlang/OTP version that was installed, like `29.2.1`. Empty with `erlang: false`.
+    description: The Erlang/OTP version that was installed, like `29.2.1`. Empty when `erlang` is off.
     value: ${{ steps.erlang.outputs.version }}
   cache-hit:
     description: Whether the toolchain came from the cache.
