@@ -140,7 +140,7 @@ runs:
 
         # Takes back what a failed install left, or apt refuses to go on.
         removePackages() {
-          dpkg-query --show --showformat='${Package}\n' 'erlang-*' 2>/dev/null |
+          { dpkg-query --show --showformat='${Package}\n' 'erlang-*' 2>/dev/null || true; } |
             xargs --no-run-if-empty sudo dpkg --purge --force-all
           rm -rf "$packages"
         }
