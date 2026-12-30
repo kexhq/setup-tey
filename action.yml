@@ -132,10 +132,17 @@ runs:
         set -euo pipefail
         packages="$HOME/.cache/tey-erlang"
 
-        # Installs the packages that are in the folder, without the network.
+        # Installs the packages that are in the folder, without the network. dpkg
+        # and not apt: apt wants to look for local packages on the servers too.
         installPackages() {
-          ls "$packages"/*.deb >/dev/null 2>&1 &&
-            sudo apt-get install -y --no-install-recommends --no-download "$packages"/*.deb
+          ls "$packages"/*.deb >/dev/null 2>&1 && sudo dpkg --install "$packages"/*.deb
+        }
+
+        # Takes back what a failed install left, or apt refuses to go on.
+        removePackages() {
+          dpkg-query --show --showformat='${Package}\n' 'erlang-*' 2>/dev/null |
+            xargs --no-run-if-empty sudo dpkg --purge --force-all
+          rm -rf "$packages"
         }
 
         # Ubuntu's servers sometimes hang for minutes. A try that takes too long
@@ -169,7 +176,7 @@ runs:
             if installPackages; then
               echo "Erlang installed from the cache"
             else
-              rm -rf "$packages"
+              removePackages
               downloadPackages
               installPackages
             fi ;;
